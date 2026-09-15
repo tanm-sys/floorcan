@@ -30,15 +30,15 @@ can0  1FD   [5]  FD FE 01 01 01
 
 CAN is content-addressed — the identifier field is the address *and* the
 priority. We could have put everything in the payload with a fixed ID, and it
-would have worked on the bench. Two reasons we did not:
+would have worked on the bench. Two reasons kept it in the ID:
 
 1. **Hardware acceptance filters.** Each node configures its TWAI filter to
    pass only `0x100 | its_own_id`. Frames for the other floor are ACKed on the
    wire (every receiver must ACK — that is how CAN works) and then dropped by
    the filter without ever interrupting the CPU.
-2. **Priority.** If a real "all off / emergency" message ever gets added, it
-   gets a low identifier and wins arbitration deterministically. Payload
-   addressing cannot do that.
+2. **Priority.** If a real broadcast ever gets added (an "all off" emergency
+   frame, for example) it gets a low identifier and wins arbitration
+   deterministically. Payload addressing cannot do that.
 
 ## What the firmware does
 
@@ -48,7 +48,7 @@ would have worked on the bench. Two reasons we did not:
   so the sender's confirm LED blinks.
 - Alerts enabled: `BUS_OFF`, `BUS_RECOVERED`, `ERR_PASS`, `TX_FAILED`,
   `RX_DATA`. On bus-off the node calls `twai_initiate_recovery()` and restarts
-  only after the driver reports `BUS_RECOVERED` — doing `twai_start()` early
+  only after the driver reports `BUS_RECOVERED`; calling `twai_start()` early
   silently fails (we learned this the annoying way).
 
 ## What the simulation models (and what it does not)
@@ -65,18 +65,19 @@ would have worked on the bench. Two reasons we did not:
 
 What it does not model, honestly:
 
-- The receive error counter (REC) — the simulated channel is perfect, so
+- The receive error counter (REC): the simulated channel is perfect, so
   receivers never accrue errors.
 - Bit-error detection, error frames (6-bit flag + delimiter), form/stuff
   checking on the receive side.
 - The physical layer itself: no rise times, no reflections, no real GPIO.
-- Extended 29-bit IDs and remote (RTR) frames — the protocol never uses them.
+- Extended 29-bit IDs and remote (RTR) frames; the protocol never uses them.
 - Identical-ID simultaneous frames merge arbitrarily rather than continuing
   arbitration into the data field.
 
-Those are modelling choices, not CAN behaviour. If you want silicon-level
+Those are simplifications in our model; the protocol itself still behaves
+this way. If you want silicon-level
 truth, Espressif's QEMU fork emulates the TWAI peripheral and can bridge to a
-Linux `vcan` interface — heavier to set up, but it runs the unmodified
+Linux `vcan` interface. Heavier to set up, but it runs the unmodified
 firmware.
 
 ## CAN vs. the alternatives, briefly
@@ -89,5 +90,5 @@ firmware.
 | ESP-NOW | yes | WiFi MAC | free | nothing to demonstrate |
 
 RS-485 is cheaper and is what contractors actually install today. The honest
-defence of CAN here: this project's point is the protocol mechanics — a
-babbling node removing itself via bus-off is a demo Modbus cannot give you.
+defence of CAN here: this project's point is the protocol mechanics. In fact,
+a babbling node removing itself via bus-off is a demo Modbus cannot give you.

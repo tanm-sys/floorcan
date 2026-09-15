@@ -16,15 +16,15 @@ In a multi-storey building every switch is hardwired to the appliance next to
 it. Controlling anything on another floor means either walking there or pulling
 a dedicated wire pair for that one connection, and the pair count grows fast
 with floors. Cars solved this exact problem decades ago: instead of a wire per
-device they run one shared differential pair that every ECU listens to — the
-CAN bus. It is also, not coincidentally, the bus that runs most modern
-elevators (CANopen-Lift, CiA 417). We wanted to see if the same trick works for
+device they run one shared differential pair (the CAN bus) that every ECU
+listens to. Incidentally, it is also the bus inside most modern elevators
+(CANopen-Lift, CiA 417). We wanted to see if the same trick works for
 building-scale appliance switching on a student's budget.
 
 This repo is the 2-node proof. Two ESP32s, two SN65HVD230 transceivers, ~₹2,500
 of parts.
 
-**Docs:** the long-form stuff lives in [`docs/`](docs/) — wiring, protocol
+**Docs:** the long-form stuff lives in [`docs/`](docs/): wiring, protocol
 details, a full Windows walkthrough, and a troubleshooting list ordered by how
 often each failure actually happens. The same pages are mirrored in the GitHub
 Wiki tab (published from [`wiki/`](wiki/)).
@@ -42,11 +42,11 @@ assets/                 schematic render
 
 ## Try the simulation (no hardware needed)
 
-The interesting part of CAN is not the wiring, it is what the silicon does with
-the wire. The `sim/` model implements real CAN 2.0A behaviour — bit-level
-dominant-wins arbitration, CRC-15, bit stuffing, the ACK slot, transmit error
-counters all the way to bus-off and recovery. It is a bus model, not a silicon
-emulator; the firmware pins are not simulated. More on that distinction in
+The interesting part of CAN is what the silicon does with the wire. The `sim/`
+model implements real CAN 2.0A behaviour: bit-level dominant-wins arbitration,
+CRC-15, bit stuffing, the ACK slot, transmit error counters all the way to
+bus-off and recovery. It models the bus layer; the MCU's pins and the
+transceiver silicon sit outside its scope. More on that distinction in
 [docs/protocol.md](docs/protocol.md).
 
 ```bash
@@ -59,8 +59,8 @@ packet travel the CAN_H/CAN_L pair, the remote LED light, and the ACK come
 back. Two things worth pressing:
 
 - **force collision** — both nodes transmit in the same arbitration window.
-  The lower ID wins every time; the loser backs off and retries. That is CAN
-  arbitration working, not a queue.
+  The lower ID wins every time; the loser backs off and retries. No queue, no
+  retry logic in software — arbitration resolves on the wire itself.
 - **unplug node 254** then press a button on 253 — the frame never gets ACKed,
   the TEC climbs +8 per retry, the node goes error-passive at 128 and bus-off
   at 256, then recovers on its own. Exactly what the hardware does.
@@ -73,12 +73,12 @@ python3 can_sim.py
 
 ## Flash it on real boards
 
-Two ESP32 devkits (classic or S3 — see the pin note below), two SN65HVD230
+Two ESP32 devkits (classic or S3, see the pin note below), two SN65HVD230
 modules, one 120 Ω resistor at each end of the bus, buttons, relay modules.
 
 1. Set `NODE_ID 253` / `PEER_ID 254` in `firmware/can_node.ino`, flash board 1.
 2. Flip the two defines, flash board 2.
-3. Wire per [docs/hardware.md](docs/hardware.md) — the short version:
+3. Wire per [docs/hardware.md](docs/hardware.md). Short version:
    `TX→CTX`, `RX←CRX`, `3V3+GND` to each transceiver, CANH to CANH and CANL to
    CANL down the trunk, 120 Ω across the pair at both ends, and a third wire
    tying the grounds together.
@@ -86,8 +86,8 @@ modules, one 120 Ω resistor at each end of the bus, buttons, relay modules.
 ## The pin-map bug (read this before wiring)
 
 Our first diagram assigned TWAI to GPIO 21/22, buttons to 32/33/27/14, relays
-to 25/26 — a classic-ESP32 pinout that ended up drawn on an ESP32-S3. On the
-S3-WROOM-1, GPIO 22–25 **do not exist** and GPIO 26–33 are in-package
+to 25/26, a classic-ESP32 pinout that ended up drawn on an ESP32-S3. On the
+S3-WROOM-1, GPIO 22-25 **do not exist** and GPIO 26-33 are in-package
 flash/PSRAM lines with no pads. The sketch would have failed at
 `twai_driver_install` before a single frame went out.
 
@@ -122,8 +122,8 @@ sender's confirm LED blinks.
 ## What this is not
 
 A product. The prototype is two nodes on a desk. A real building deployment
-needs isolated transceivers (ISO1050-class), TVS protection, shielded pair,
-proper mains-rated relays and an electrician — we list the gaps honestly in
+needs isolated transceivers (an ISO1050, say), TVS protection, shielded pair,
+proper mains-rated relays and an electrician; the gap list is in
 [docs/hardware.md](docs/hardware.md#scaling-past-the-bench). CAN also has no
 security: anything that can touch the pair can inject frames.
 

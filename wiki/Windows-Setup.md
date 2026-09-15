@@ -32,7 +32,7 @@ cd floorcan\sim
 python can_sim.py --serve
 ```
 
-Open `http://localhost:8765` in any browser. The schematic is the sim — click
+Open `http://localhost:8765` in any browser. The schematic is the sim; click
 the buttons on either floor.
 
 Headless mode (prints the console + candump-style trace, no browser):
@@ -43,12 +43,12 @@ python can_sim.py
 
 Windows-specific notes:
 
-- If your browser says the connection was refused, the server did not start —
+- If your browser says the connection was refused, the server did not start;
   scroll up in the terminal for the actual error.
 - Port 8765 in use? Edit the last line of `server.py` (`main(port=8765)` → any
   free port) and open that port instead.
-- Windows Firewall may ask about Python listening on localhost — allowing it is
-  fine; it only serves 127.0.0.1.
+- Windows Firewall may ask about Python listening on localhost; allowing it is
+  fine since it only serves 127.0.0.1.
 - `Ctrl+C` in the terminal stops the server.
 
 ## Track 2 — the firmware on real boards
@@ -69,10 +69,9 @@ that core — nothing else to install.
 device or not at all, grab the driver from Silicon Labs (CP210x) or the CH340
 vendor package, then replug.
 
-**3. Find the COM port.** *Device Manager → Ports (COM & LPT)* — the board
-appears as "USB-SERIAL" / "Silicon Labs CP210x" with a COM number. Unplug and
-replug if you are not sure which one is the board — the one that disappears is
-yours.
+**3. Find the COM port.** *Device Manager → Ports (COM & LPT)*: the board
+appears as "USB-SERIAL" / "Silicon Labs CP210x" with a COM number. Not sure
+which one it is? Unplug and replug — the one that disappears is yours.
 
 **4. Build settings.** Open `firmware\can_node.ino`.
 
@@ -85,16 +84,16 @@ yours.
 one board; the other board's serial prints `RX id=0x... -> RELAYx = ...` and
 its relay/LED changes.
 
-Trouble uploading? Hold **BOOT**, tap **EN/RESET**, release BOOT, retry —
+Trouble uploading? Hold **BOOT**, tap **EN/RESET**, release BOOT, retry; that
 puts the chip in download mode. If the port vanishes entirely, try a different
-USB cable; charge-only cables are the #1 cause.
+USB cable — it turns out a lot of them are charge-only, which is the #1 cause.
 
 ## Common Windows gotchas, collected
 
 | Symptom | Usual cause |
 |---|---|
-| `'python' is not recognized` | PATH box unticked during install — reinstall or add it manually |
+| `'python' is not recognized` | PATH box unticked during install; reinstall or add it manually |
 | Board not in ports list | USB-UART driver missing, or a charge-only cable |
 | `A fatal error occurred: Failed to connect` | hold BOOT during upload |
-| Sketch compiles, no CAN traffic | almost always wiring — see troubleshooting.md |
+| Sketch compiles, no CAN traffic | almost always wiring; see troubleshooting.md |
 | Serial monitor shows garbage | wrong baud rate (115200) |
