@@ -3,6 +3,8 @@
 Remote appliance control over a CAN bus. Two ESP32 nodes, one twisted pair.
 Press a button on one "floor", a relay clicks on the other.
 
+![demo](assets/demo.gif)
+
 Final-year E&TC project — Walchand Institute of Technology, Solapur, 2026-27.
 Parshwa Gadekar · Laukik Belsare · guide: Mrs. P.S. Shetgar
 
