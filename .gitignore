@@ -1,0 +1,15 @@
+__pycache__/
+*.pyc
+*.pyo
+.venv/
+venv/
+.pio/
+.pioenvs/
+.build/
+build/
+*.bin
+*.elf
+.vscode/
+.idea/
+.DS_Store
+Thumbs.db

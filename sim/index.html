@@ -1,0 +1,343 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>CAN Bus — Remote Appliance Control · live schematic simulation</title>
+<style>
+  :root { --ink:#1c1e21; --wire:#222; --paper:#f4f2ec; --acc:#b8860b; }
+  * { box-sizing: border-box; }
+  body { margin:0; background:#26282b; color:var(--ink); font:13px/1.45 "SF Mono","Cascadia Code",Consolas,monospace; }
+  header { display:flex; align-items:baseline; gap:14px; padding:10px 18px; background:#17181a; color:#d8d5cb; border-bottom:1px solid #3a3d40; }
+  header b { font-size:15px; letter-spacing:.04em; }
+  #candump { margin-left:auto; color:#7fd08a; font-size:12.5px; }
+  #candump::before { content:"candump » "; color:#666; }
+  #sheet { display:block; width:100%; height:auto; background:var(--paper);
+           background-image:linear-gradient(#0001 1px,transparent 1px),linear-gradient(90deg,#0001 1px,transparent 1px);
+           background-size:20px 20px; }
+  .lbl { font-size:11px; fill:#444; }
+  .lb2 { font-size:9.5px; fill:#666; }
+  .comp { fill:#fdfcf8; stroke:var(--wire); stroke-width:1.6; }
+  .pin  { fill:#fdfcf8; stroke:var(--wire); stroke-width:1.4; }
+  .w    { fill:none; stroke:var(--wire); stroke-width:1.6; }
+  .canh { fill:none; stroke:#8a5a00; stroke-width:2.6; }
+  .canl { fill:none; stroke:#1f4e79; stroke-width:2.6; }
+  .gnd  { fill:none; stroke:#2e7d32; stroke-width:1.6; }
+  .btnp { fill:#e8e4d8; stroke:var(--wire); stroke-width:1.5; cursor:pointer; }
+  .btnp:hover { fill:#d9d2bf; } .btnp:active { fill:#c9bfa4; }
+  .led  { fill:#e2ded2; stroke:var(--wire); stroke-width:1.5; transition:fill .12s; }
+  .led.on { fill:#ffbf3f; filter:url(#glow); }
+  .led.ack.on { fill:#59c2ff; }
+  .nname { font-size:13px; font-weight:700; fill:#8c2f2f; }
+  .consoles { display:grid; grid-template-columns:1fr 1fr; gap:10px; padding:10px 18px 16px; background:#26282b; }
+  .term { background:#101213; border:1px solid #3a3d40; border-radius:6px; height:150px; overflow-y:auto; padding:8px 10px; font-size:12px; color:#b8e0b8; white-space:pre-wrap; }
+  .term h4 { margin:0 0 6px; color:#8a8d90; font-size:11px; font-weight:600; letter-spacing:.08em; }
+  .hint { color:#8a8d90; padding:4px 18px 0; font-size:11.5px; }
+</style>
+</head>
+<body>
+<header>
+  <b>CAN BUS · REMOTE APPLIANCE CONTROL</b>
+  <span style="color:#8a8d90">2-node prototype · 250 kbit/s · standard 11-bit frames</span>
+  <button id="clash">&#9889; force collision</button>
+  <button id="plug254">&#128268; unplug node 254</button>
+  <span id="candump">idle</span>
+</header>
+<style>
+  header button { background:#2c2f33; color:#d8d5cb; border:1px solid #4a4d52; border-radius:4px;
+                  padding:3px 10px; font:inherit; font-size:12px; cursor:pointer; }
+  header button:hover { background:#3a3d42; }
+  .busoff { stroke:#c0392b !important; stroke-width:3 !important; }
+  .nstat { font-size:10px; font-weight:600; }
+</style>
+<div class="hint">Click a push-button on either floor — a real frame is arbitrated on the bus below and travels the CAN_H/CAN_L pair. The scope strip shows the actual stuffed bitstream of the last frame.</div>
+
+<svg id="sheet" viewBox="0 0 1400 860">
+<defs>
+  <filter id="glow" x="-60%" y="-60%" width="220%" height="220%">
+    <feGaussianBlur stdDeviation="4" result="b"/><feMerge><feMergeNode in="b"/><feMergeNode in="SourceGraphic"/></feMerge>
+  </filter>
+  <marker id="dot" viewBox="0 0 6 6" refX="3" refY="3" markerWidth="5" markerHeight="5"><circle cx="3" cy="3" r="2.4" fill="#222"/></marker>
+</defs>
+
+<!-- ============ CAN TRUNK (differential pair + termination) ============ -->
+<path id="canh" class="canh" d="M430,235 H970"/>
+<path id="canl" class="canl" d="M430,285 H970"/>
+<text class="lbl" x="672" y="228">CAN_H</text>
+<text class="lbl" x="672" y="298">CAN_L</text>
+<text class="lb2" x="600" y="190">twisted pair · ISO 11898-2 · 250 kbit/s</text>
+
+<!-- 120Ω termination, both ends -->
+<g id="termL"><path class="w" d="M470,235 v8 l-6,4 12,8 -12,8 12,8 -12,8 12,8 -6,4 v2"/><text class="lb2" x="450" y="192">120Ω</text></g>
+<g id="termR"><path class="w" d="M930,235 v8 l-6,4 12,8 -12,8 12,8 -12,8 12,8 -6,4 v2"/><text class="lb2" x="920" y="192">120Ω</text></g>
+<circle cx="470" cy="235" r="3" fill="#222"/><circle cx="470" cy="285" r="3" fill="#222"/>
+<circle cx="930" cy="235" r="3" fill="#222"/><circle cx="930" cy="285" r="3" fill="#222"/>
+
+<!-- common ground reference -->
+<path class="gnd" d="M140,690 H1260"/>
+<g class="gnd"><path d="M140,690 v14 M132,704 h16 M136,710 h8" /><path d="M1260,690 v14 M1252,704 h16 M1256,710 h8"/></g>
+<text class="lb2" x="700" y="706" text-anchor="middle">common GND reference (3rd wire) — required between nodes on separate supplies</text>
+
+<!-- ================= FLOOR 1 — NODE 253 ================= -->
+<g id="n253">
+  <text class="nname" x="60" y="60">FLOOR 1 · NODE 253</text>
+  <rect class="comp" id="box253" x="60" y="80" width="180" height="300" rx="6"/>
+  <text class="lbl" x="150" y="100" text-anchor="middle" font-weight="700">ESP32 #1</text>
+  <text class="lb2" x="150" y="114" text-anchor="middle">TWAI controller on-chip</text>
+  <text class="nstat" id="stat253" x="150" y="130" text-anchor="middle" fill="#2e7d32">error-active · TEC 0</text>
+  <!-- right-side pins -->
+  <rect class="pin" x="240" y="200" width="14" height="10"/><text class="lb2" x="236" y="208" text-anchor="end">G4 · TX</text>
+  <rect class="pin" x="240" y="228" width="14" height="10"/><text class="lb2" x="236" y="236" text-anchor="end">G5 · RX</text>
+  <rect class="pin" x="240" y="290" width="14" height="10"/><text class="lb2" x="236" y="298" text-anchor="end">3V3</text>
+  <rect class="pin" x="240" y="318" width="14" height="10"/><text class="lb2" x="236" y="326" text-anchor="end">GND</text>
+  <!-- bottom pins -->
+  <rect class="pin" x="80"  y="380" width="10" height="14"/><text class="lb2" x="85" y="370" text-anchor="middle">G6</text>
+  <rect class="pin" x="110" y="380" width="10" height="14"/><text class="lb2" x="115" y="370" text-anchor="middle">G7</text>
+  <rect class="pin" x="140" y="380" width="10" height="14"/><text class="lb2" x="145" y="370" text-anchor="middle">G15</text>
+  <rect class="pin" x="170" y="380" width="10" height="14"/><text class="lb2" x="175" y="370" text-anchor="middle">G16</text>
+  <rect class="pin" x="205" y="380" width="10" height="14"/><text class="lb2" x="210" y="370" text-anchor="middle">38·39</text>
+  <rect class="pin" x="46" y="150" width="14" height="10"/><text class="lb2" x="53" y="172" text-anchor="middle">G40</text>
+
+  <!-- transceiver U2 -->
+  <rect class="comp" x="300" y="170" width="130" height="190" rx="6"/>
+  <text class="lbl" x="365" y="190" text-anchor="middle" font-weight="700">SN65HVD230</text>
+  <text class="lb2" x="365" y="203" text-anchor="middle">3.3 V CAN xcvr</text>
+  <text class="lb2" x="365" y="216" text-anchor="middle">RS→GND · 1 Mbps</text>
+  <rect class="pin" x="286" y="200" width="14" height="10"/><text class="lb2" x="304" y="208">CTX</text>
+  <rect class="pin" x="286" y="228" width="14" height="10"/><text class="lb2" x="304" y="236">CRX</text>
+  <rect class="pin" x="286" y="290" width="14" height="10"/><text class="lb2" x="304" y="298">3V3</text>
+  <rect class="pin" x="286" y="318" width="14" height="10"/><text class="lb2" x="304" y="326">GND</text>
+  <rect class="pin" x="430" y="230" width="12" height="10"/><text class="lb2" x="424" y="226" text-anchor="end">CANH</text>
+  <rect class="pin" x="430" y="280" width="12" height="10"/><text class="lb2" x="424" y="278" text-anchor="end">CANL</text>
+  <!-- local wiring -->
+  <path class="w" d="M254,205 H286"/><path class="w" d="M254,233 H286"/>
+  <path class="w" d="M254,295 H286"/><path class="w" d="M254,323 H286"/>
+  <path class="gnd" d="M286,323 H270 V690" opacity=".45"/>
+
+  <!-- buttons -->
+  <g id="btn253">
+    <g onclick="press(253,0)"><rect class="btnp" x="70"  y="430" width="44" height="30" rx="4"/><text class="lb2" x="92" y="448" text-anchor="middle">R1 ON</text></g>
+    <g onclick="press(253,1)"><rect class="btnp" x="118" y="430" width="44" height="30" rx="4"/><text class="lb2" x="140" y="448" text-anchor="middle">R1 OFF</text></g>
+    <g onclick="press(253,2)"><rect class="btnp" x="166" y="430" width="44" height="30" rx="4"/><text class="lb2" x="188" y="448" text-anchor="middle">R2 ON</text></g>
+    <g onclick="press(253,3)"><rect class="btnp" x="214" y="430" width="44" height="30" rx="4"/><text class="lb2" x="236" y="448" text-anchor="middle">R2 OFF</text></g>
+    <path class="w" d="M85,394 V430 M115,394 V430 M145,394 V430 M175,394 V430" opacity=".45"/>
+    <path class="gnd" d="M92,460 v20 M140,460 v20 M188,460 v20 M236,460 v20 M80,494 h180" opacity=".45"/>
+  </g>
+
+  <!-- relay module + loads -->
+  <rect class="comp" x="60" y="530" width="180" height="90" rx="6"/>
+  <text class="lbl" x="150" y="550" text-anchor="middle" font-weight="700">2-CH RELAY</text>
+  <text class="lb2" x="150" y="563" text-anchor="middle">5 V coils · NPN driver</text>
+  <path class="w" d="M212,394 V515 H95 V530"/>
+  <g id="led253_1"><circle class="led" cx="105" cy="590" r="14"/><path class="w" d="M105,604 v12 M95,616 h20" opacity=".5"/><text class="lb2" x="105" y="632" text-anchor="middle">LOAD 1</text></g>
+  <g id="led253_2"><circle class="led" cx="195" cy="590" r="14"/><path class="w" d="M195,604 v12 M185,616 h20" opacity=".5"/><text class="lb2" x="195" y="632" text-anchor="middle">LOAD 2</text></g>
+  <circle id="ack253" class="led ack" cx="26" cy="140" r="7"/><text class="lb2" x="26" y="159" text-anchor="middle">ACK</text>
+  <path class="gnd" d="M150,620 v70" opacity=".45"/>
+</g>
+
+<!-- ================= FLOOR 2 — NODE 254 ================= -->
+<g id="n254">
+  <text class="nname" x="1340" y="60" text-anchor="end">FLOOR 2 · NODE 254</text>
+  <rect class="comp" id="box254" x="1160" y="80" width="180" height="300" rx="6"/>
+  <text class="lbl" x="1250" y="100" text-anchor="middle" font-weight="700">ESP32 #2</text>
+  <text class="lb2" x="1250" y="114" text-anchor="middle">TWAI controller on-chip</text>
+  <text class="nstat" id="stat254" x="1250" y="130" text-anchor="middle" fill="#2e7d32">error-active · TEC 0</text>
+  <rect class="pin" x="1146" y="200" width="14" height="10"/><text class="lb2" x="1164" y="208">G4 · TX</text>
+  <rect class="pin" x="1146" y="228" width="14" height="10"/><text class="lb2" x="1164" y="236">G5 · RX</text>
+  <rect class="pin" x="1146" y="290" width="14" height="10"/><text class="lb2" x="1164" y="298">3V3</text>
+  <rect class="pin" x="1146" y="318" width="14" height="10"/><text class="lb2" x="1164" y="326">GND</text>
+  <rect class="pin" x="1185" y="380" width="10" height="14"/><text class="lb2" x="1190" y="370" text-anchor="middle">G6</text>
+  <rect class="pin" x="1215" y="380" width="10" height="14"/><text class="lb2" x="1220" y="370" text-anchor="middle">G7</text>
+  <rect class="pin" x="1245" y="380" width="10" height="14"/><text class="lb2" x="1250" y="370" text-anchor="middle">G15</text>
+  <rect class="pin" x="1275" y="380" width="10" height="14"/><text class="lb2" x="1280" y="370" text-anchor="middle">G16</text>
+  <rect class="pin" x="1305" y="380" width="10" height="14"/><text class="lb2" x="1310" y="370" text-anchor="middle">38·39</text>
+  <rect class="pin" x="1340" y="150" width="14" height="10"/><text class="lb2" x="1347" y="172" text-anchor="middle">G40</text>
+
+  <rect class="comp" x="970" y="170" width="130" height="190" rx="6"/>
+  <text class="lbl" x="1035" y="190" text-anchor="middle" font-weight="700">SN65HVD230</text>
+  <text class="lb2" x="1035" y="203" text-anchor="middle">3.3 V CAN xcvr</text>
+  <text class="lb2" x="1035" y="216" text-anchor="middle">RS→GND · 1 Mbps</text>
+  <rect class="pin" x="970" y="230" width="12" height="10"/><text class="lb2" x="986" y="238">CANH</text>
+  <rect class="pin" x="970" y="280" width="12" height="10"/><text class="lb2" x="986" y="288">CANL</text>
+  <rect class="pin" x="1100" y="200" width="14" height="10"/><text class="lb2" x="1096" y="208" text-anchor="end">CTX</text>
+  <rect class="pin" x="1100" y="228" width="14" height="10"/><text class="lb2" x="1096" y="236" text-anchor="end">CRX</text>
+  <rect class="pin" x="1100" y="290" width="14" height="10"/><text class="lb2" x="1096" y="298" text-anchor="end">3V3</text>
+  <rect class="pin" x="1100" y="318" width="14" height="10"/><text class="lb2" x="1096" y="326" text-anchor="end">GND</text>
+  <path class="w" d="M1114,205 H1146"/><path class="w" d="M1114,233 H1146"/>
+  <path class="w" d="M1114,295 H1146"/><path class="w" d="M1114,323 H1146"/>
+
+  <g id="btn254">
+    <g onclick="press(254,0)"><rect class="btnp" x="1170" y="430" width="44" height="30" rx="4"/><text class="lb2" x="1192" y="448" text-anchor="middle">R1 ON</text></g>
+    <g onclick="press(254,1)"><rect class="btnp" x="1218" y="430" width="44" height="30" rx="4"/><text class="lb2" x="1240" y="448" text-anchor="middle">R1 OFF</text></g>
+    <g onclick="press(254,2)"><rect class="btnp" x="1266" y="430" width="44" height="30" rx="4"/><text class="lb2" x="1288" y="448" text-anchor="middle">R2 ON</text></g>
+    <g onclick="press(254,3)"><rect class="btnp" x="1314" y="430" width="44" height="30" rx="4"/><text class="lb2" x="1336" y="448" text-anchor="middle">R2 OFF</text></g>
+    <path class="w" d="M1190,394 V430 M1220,394 V430 M1250,394 V430 M1280,394 V430" opacity=".45"/>
+    <path class="gnd" d="M1192,460 v20 M1240,460 v20 M1288,460 v20 M1336,460 v20 M1180,494 h180" opacity=".45"/>
+  </g>
+
+  <rect class="comp" x="1160" y="530" width="180" height="90" rx="6"/>
+  <text class="lbl" x="1250" y="550" text-anchor="middle" font-weight="700">2-CH RELAY</text>
+  <text class="lb2" x="1250" y="563" text-anchor="middle">5 V coils · NPN driver</text>
+  <path class="w" d="M1312,394 V515 H1195 V530"/>
+  <g id="led254_1"><circle class="led" cx="1205" cy="590" r="14"/><path class="w" d="M1205,604 v12 M1195,616 h20" opacity=".5"/><text class="lb2" x="1205" y="632" text-anchor="middle">LOAD 1</text></g>
+  <g id="led254_2"><circle class="led" cx="1295" cy="590" r="14"/><path class="w" d="M1295,604 v12 M1285,616 h20" opacity=".5"/><text class="lb2" x="1295" y="632" text-anchor="middle">LOAD 2</text></g>
+  <circle id="ack254" class="led ack" cx="1374" cy="140" r="7"/><text class="lb2" x="1374" y="159" text-anchor="middle">ACK</text>
+  <path class="gnd" d="M1250,620 v70" opacity=".45"/>
+</g>
+
+<!-- moving packet -->
+<g id="pkt" visibility="hidden"><rect x="-26" y="-9" width="52" height="18" rx="5" fill="#ffdf80" stroke="#8a5a00" stroke-width="1.4"/><text id="pktxt" x="0" y="4" text-anchor="middle" font-size="10" font-weight="700" fill="#4a3200">0x000</text></g>
+
+<!-- ============ SCOPE: last frame differential bitstream ============ -->
+<rect class="comp" x="430" y="420" width="540" height="150" rx="6"/>
+<text class="lbl" x="445" y="440" font-weight="700">BUS SCOPE — CAN_H / CAN_L (last frame, stuffed bitstream)</text>
+<line x1="450" y1="470" x2="950" y2="470" stroke="#ccc"/>
+<text class="lb2" x="438" y="474">H</text>
+<line x1="450" y1="540" x2="950" y2="540" stroke="#ccc"/>
+<text class="lb2" x="438" y="544">L</text>
+<path id="scopeH" fill="none" stroke="#8a5a00" stroke-width="1.6"/>
+<path id="scopeL" fill="none" stroke="#1f4e79" stroke-width="1.6"/>
+
+<!-- ======================= TITLE BLOCK ======================= -->
+<g transform="translate(430,760)">
+  <rect x="0" y="0" width="540" height="80" fill="none" stroke="#222" stroke-width="1.6"/>
+  <line x1="0" y1="26" x2="540" y2="26" stroke="#222"/>
+  <line x1="360" y1="0" x2="360" y2="26" stroke="#222"/>
+  <line x1="0" y1="53" x2="540" y2="53" stroke="#222"/>
+  <line x1="270" y1="53" x2="270" y2="80" stroke="#222"/>
+  <text x="8" y="17" class="lbl" font-weight="700">REMOTE APPLIANCE CONTROL VIA CAN BUS</text>
+  <text x="368" y="17" class="lb2">SHEET 1 / 1</text>
+  <text x="8" y="43" class="lb2">2-NODE PROTOTYPE — GADEKAR · BELSARE — E&amp;TC, W.I.T. SOLAPUR — REV C (S3 pin map)</text>
+  <text x="8" y="71" class="lb2">BUS: CAN 2.0A · 250 kbps · 2×120Ω</text>
+  <text x="278" y="71" class="lb2" id="tbstat">STATE: error-active · TEC 0</text>
+</g>
+</svg>
+
+<div class="consoles">
+  <div class="term" id="t253"><h4>NODE 253 — serial 115200</h4></div>
+  <div class="term" id="t254"><h4>NODE 254 — serial 115200</h4></div>
+</div>
+
+<script>
+const $ = id => document.getElementById(id);
+const canh = $("canh"), canl = $("canl"), pkt = $("pkt"), sheet = $("sheet");
+const lenH = canh.getTotalLength();
+const frameHist = [];
+
+function press(node, btn){ fetch(`/press?node=${node}&btn=${btn}`, {method:"POST"}); }
+
+const plugged = {253:true, 254:true};
+$("clash").onclick = () => fetch("/clash", {method:"POST"});
+$("plug254").onclick = () => {
+  plugged[254] = !plugged[254];
+  fetch(`/plug?node=254&on=${plugged[254]?1:0}`, {method:"POST"});
+  $("plug254").textContent = plugged[254] ? "\u{1F50C} unplug node 254" : "\u{1F50C} reconnect node 254";
+};
+document.addEventListener("keydown", e => {
+  if ("1234".includes(e.key)) press(253, +e.key - 1);
+  if ("5678".includes(e.key)) press(254, +e.key - 5);
+});
+
+function log(node, line){
+  const t = $(node ? "t"+node : "t253");
+  const d = document.createElement("div"); d.textContent = line;
+  t.appendChild(d); t.scrollTop = t.scrollHeight;
+}
+
+/* packet rides the CAN_H path; direction depends on which node transmits.
+   Duration matches the model's real pacing: bit_time(4 ms) x bit count. */
+function animateFrame(ev){
+  const fwd = ev.winner === 253;
+  const p = pkt.cloneNode(true);                 // clone: concurrent frames don't fight
+  p.removeAttribute("id");
+  p.querySelector("text").textContent = "0x" + ev.id.toString(16).toUpperCase().padStart(3,"0");
+  sheet.appendChild(p);
+  p.setAttribute("visibility","visible");
+  const dur = ev.bits.length * 4; let t0 = null;
+  canh.style.stroke = "#e0a300"; canl.style.stroke = "#3a7bd5";      // bus energized
+  function step(ts){
+    if(!t0) t0 = ts;
+    const k = Math.min((ts - t0)/dur, 1);
+    const d = fwd ? k*lenH : (1-k)*lenH;
+    const pt = canh.getPointAtLength(d);
+    p.setAttribute("transform", `translate(${pt.x},${pt.y-25})`);
+    if(k < 1) requestAnimationFrame(step);
+    else { p.remove(); canh.style.stroke = ""; canl.style.stroke = ""; }
+  }
+  requestAnimationFrame(step);
+}
+
+/* draw differential waveform of the real stuffed bitstream */
+function drawScope(bits){
+  const W=500, X=450, n=bits.length, dx=W/n;
+  let ph=`M${X},482 `, pl=`M${X},522 `;
+  bits.forEach((b,i)=>{
+    const dom = b[0]===0 || (b[1]==="ack"&&b[0]===null);
+    const yH = dom?452:482, yL = dom?552:522;
+    ph += `L${X+i*dx},${yH} `; pl += `L${X+i*dx},${yL} `;
+  });
+  ph += `L${X+W},${bits[n-1][0]===0?452:482}`;
+  pl += `L${X+W},${bits[n-1][0]===0?552:522}`;
+  $("scopeH").setAttribute("d",ph);
+  $("scopeL").setAttribute("d",pl);
+}
+
+function flashAck(by){ by.forEach(id=>{
+  const r = document.createElementNS("http://www.w3.org/2000/svg","circle");
+  const cx = id===253?430:970;
+  r.setAttribute("cx",cx); r.setAttribute("cy",260); r.setAttribute("r",6);
+  r.setAttribute("fill","none"); r.setAttribute("stroke","#2e7d32"); r.setAttribute("stroke-width",2);
+  $("sheet").appendChild(r);
+  r.animate([{r:6,opacity:1},{r:26,opacity:0}],{duration:500}).onfinish=()=>r.remove();
+});}
+
+function setStat(id, tec, state){
+  const el = $("stat"+id);
+  el.textContent = `${state} · TEC ${tec}`;
+  el.setAttribute("fill", state==="bus-off" ? "#c0392b" : state==="error-passive" ? "#b8860b" : "#2e7d32");
+  $("box"+id).classList.toggle("busoff", state==="bus-off");
+}
+
+const es = new EventSource("/events");
+es.onerror = () => { $("candump").textContent = "link lost — retrying…"; };
+es.onmessage = e => {
+  const ev = JSON.parse(e.data);
+  switch(ev.t){
+    case "arb":
+      animateFrame(ev); drawScope(ev.bits);
+      frameHist.unshift(`can0  ${ev.id.toString(16).toUpperCase().padStart(3,"0")}   [${ev.dlc}]  ` +
+        ev.data.map(b=>b.toString(16).toUpperCase().padStart(2,"0")).join(" "));
+      $("candump").textContent = frameHist.slice(0,2).join("   |   ");
+      break;
+    case "ack":
+      flashAck(ev.by);
+      break;
+    case "relay":
+      $(`led${ev.node}_${ev.relay}`).querySelector("circle").classList.toggle("on", !!ev.state);
+      break;
+    case "ackled": {
+      const led = $("ack"+ev.node); led.classList.add("on");
+      setTimeout(()=>led.classList.remove("on"), 350); break; }
+    case "noack":
+      $("tbstat").textContent = `STATE: ${ev.state} · TEC ${ev.tec}`; break;
+    case "state":
+      for (const [id, s] of Object.entries(ev.nodes)) setStat(id, s.tec, s.state);
+      break;
+    case "plug":
+      $("n"+ev.node).style.opacity = ev.on ? 1 : .35;
+      break;
+    case "sync":
+      for (const [id, s] of Object.entries(ev.nodes)) {
+        setStat(id, s.tec, s.state);
+        s.relays.forEach((v,i)=>$(`led${id}_${i+1}`).querySelector("circle").classList.toggle("on", !!v));
+        if (!s.plugged) $("n"+id).style.opacity = .35;
+      }
+      break;
+    case "recovered":
+      $("tbstat").textContent = "STATE: error-active · recovered"; break;
+    case "log":
+      log(ev.node, ev.line); break;
+  }
+};
+</script>
+</body>
+</html>
