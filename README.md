@@ -22,6 +22,11 @@ building-scale appliance switching on a student's budget.
 This repo is the 2-node proof. Two ESP32s, two SN65HVD230 transceivers, ~₹2,500
 of parts.
 
+**Docs:** the long-form stuff lives in [`docs/`](docs/) — wiring, protocol
+details, a full Windows walkthrough, and a troubleshooting list ordered by how
+often each failure actually happens. The same pages are mirrored in the GitHub
+Wiki tab (published from [`wiki/`](wiki/)).
+
 ## What is in here
 
 ```
@@ -29,6 +34,7 @@ firmware/can_node.ino   one Arduino sketch for both nodes (flip NODE_ID, flash)
 sim/                    a Python model of the actual CAN bus + a live animated
                         schematic that runs on real frames from that model
 docs/                   wiring, protocol, Windows setup, troubleshooting
+wiki/                   source for the GitHub Wiki (tools/push-wiki.sh publishes it)
 assets/                 schematic render
 ```
 
