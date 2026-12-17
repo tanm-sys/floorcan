@@ -1,3 +1,9 @@
+![floorCAN · Remote appliance control over CAN](./docs/assets/readme-masthead.svg)
+
+The original project credits, demo, schematic, and simulation instructions are retained below.
+
+---
+
 # floorCAN
 
 Remote appliance control over a CAN bus. Two ESP32 nodes, one twisted pair.
